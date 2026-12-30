@@ -31,8 +31,21 @@ public class ProductPersistenceService {
     @Transactional // Good practice to wrap processing a batch of scraped items in a transaction
     public void saveOrUpdateProducts(ProductApiResponseDto response, String category) {
         response.getItems().stream()
+                .filter(this::isOrganicProduct)
                 .map(dto -> productMapper.toProduct(dto, category, urlBuilder))
                 .forEach(this::saveOrUpdate);
+    }
+
+    private boolean isOrganicProduct(ProductApiResponseDto.ProductDetailsResponseDto dto) {
+        if (dto.getSponsoredProductId() != null) {
+            log.debug("Skipping sponsored product: {}", dto.getTitle());
+            return false;
+        }
+        if (dto.getUrl() != null && dto.getUrl().contains("from=featured")) {
+            log.debug("Skipping featured product: {}", dto.getTitle());
+            return false;
+        }
+        return true;
     }
 
     @Transactional

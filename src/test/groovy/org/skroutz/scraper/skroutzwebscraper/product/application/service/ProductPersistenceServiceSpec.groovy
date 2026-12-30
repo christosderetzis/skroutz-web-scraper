@@ -81,6 +81,41 @@ class ProductPersistenceServiceSpec extends WithLoggingBaseSpec {
             existingProduct.rating == 4.8
     }
 
+    def "Should skip sponsored products and not persist them"() {
+        given: "an API response containing a sponsored product"
+            def itemDto = new ProductApiResponseDto.ProductDetailsResponseDto(
+                    title: "Sponsored Product", url: "http://example.com/sponsored", sponsoredProductId: "987654")
+            def apiResponseDto = new ProductApiResponseDto(items: [itemDto])
+            def existingProduct = new Product(title: "Sponsored Product", url: "http://example.com/sponsored", category: "electronics")
+
+        when: "processing persistence payload"
+            service.saveOrUpdateProducts(apiResponseDto, "electronics")
+
+        then: "the sponsored item is filtered out before mapping and persistence"
+            0 * productMapper.toProduct(itemDto, "electronics", urlBuilder)
+            0 * productRepository.findByUrl(itemDto.url) >> Optional.of(existingProduct)
+            0 * productRepository.save(existingProduct) >> existingProduct
+            0 * _
+    }
+
+    def "Should skip featured products and not persist them"() {
+        given: "an API response containing a product with a featured product_url"
+            def itemDto = new ProductApiResponseDto.ProductDetailsResponseDto(
+                    title: "Featured Product",
+                    url: "http://example.com/featured?from=featured")
+            def apiResponseDto = new ProductApiResponseDto(items: [itemDto])
+            def existingProduct = new Product(title: "Featured Product", price: 200, url: "http://example.com/featured?from=featured", category: "electronics")
+
+        when: "processing persistence payload"
+            service.saveOrUpdateProducts(apiResponseDto, "electronics")
+
+        then: "the featured item is filtered out before mapping and persistence"
+            0 * productMapper.toProduct(itemDto, "electronics", urlBuilder)
+            0 * productRepository.findByUrl(itemDto.url) >> Optional.of(existingProduct)
+            0 * productRepository.save(existingProduct) >> existingProduct
+            0 * _
+    }
+
     def "Should skip processing completely if a scraped product returns missing title or URL fields"() {
         given: "an API response containing an unmappable product criteria"
             def itemDto = new ProductApiResponseDto.ProductDetailsResponseDto(title: null, url: null)

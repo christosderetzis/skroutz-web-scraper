@@ -3,7 +3,7 @@ CREATE SCHEMA IF NOT EXISTS scraper_schema;
 CREATE TABLE scraper_schema.product (
     id BIGSERIAL PRIMARY KEY,
     url VARCHAR(2048) NOT NULL UNIQUE,
-    title VARCHAR(500) NOT NULL UNIQUE,
+    title VARCHAR(500) NOT NULL,
     category VARCHAR(255),
     brand VARCHAR(255),
     price DECIMAL(10,2),

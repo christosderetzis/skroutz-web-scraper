@@ -159,4 +159,57 @@ class SpecificationsNormalizerUtilsSpec extends Specification {
     then: "the output should be normalized correctly"
         JSONAssert.assertEquals(resultNode, cleanSpecs, JSONCompareMode.LENIENT)
     }
+
+    def "Placeholder values '-' and 'N/A' are excluded from the normalized output"() {
+        given: "a schema covering string, integer, numeric and array fields"
+            CategoryMappingSchema schema = CategoryMappingSchema.builder()
+                    .directFields(List.of(
+                            DirectFieldMapping.builder().path("Main.Colour").target("colour").type(FieldType.STRING).build(),
+                            DirectFieldMapping.builder().path("Main.Operating System").target("operating_system").type(FieldType.STRING).build(),
+                            DirectFieldMapping.builder().path("Main.Release Year").target("release_year").type(FieldType.INTEGER).build(),
+                            DirectFieldMapping.builder().path("Main.RAM").target("ram_gb").type(FieldType.NUMERIC).build(),
+                            DirectFieldMapping.builder().path("Main.Storage").target("storage_gb").type(FieldType.NUMERIC).build()
+                    ))
+                    .arrayFields(List.of(
+                            FeatureFieldMapping.builder().path("Main.SIM").target("features").type(FeatureExtraction.VALUE).build(),
+                            FeatureFieldMapping.builder().path("Main.Network Type").target("features").type(FeatureExtraction.VALUE).build(),
+                            FeatureFieldMapping.builder().path("Main.Connectivity").target("connectivity").type(FeatureExtraction.COMMA_SPLIT).build()
+                    ))
+                    .build()
+            String rawSpecs = """
+                    {
+                      "Main": {
+                        "Colour": "-",
+                        "Operating System": "iOS",
+                        "Release Year": "N/A",
+                        "RAM": "8 GB",
+                        "Storage": "-",
+                        "SIM": "-",
+                        "Network Type": "5G",
+                        "Connectivity": "Bluetooth, -, Wi-Fi"
+                      }
+                    }
+                """
+            ObjectMapper mapper = new ObjectMapper()
+            JsonNode inputNode = mapper.readTree(rawSpecs)
+
+        when: "normalizing specifications that contain placeholder values"
+            String result = service.normalize(inputNode, schema)
+
+        then: "placeholder values are excluded from the normalized output"
+            String expectedSpecs = """
+                    {
+                      "operating_system": "iOS",
+                      "ram_gb": 8,
+                      "features": [
+                        "5G"
+                      ],
+                      "connectivity": [
+                        "Bluetooth",
+                        "Wi-Fi"
+                      ]
+                    }
+                """
+            JSONAssert.assertEquals(result, expectedSpecs, JSONCompareMode.LENIENT)
+    }
 }

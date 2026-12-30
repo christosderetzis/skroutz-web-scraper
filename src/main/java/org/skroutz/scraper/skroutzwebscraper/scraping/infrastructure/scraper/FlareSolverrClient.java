@@ -25,6 +25,7 @@ public class FlareSolverrClient {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private static final String STATUS_OK = "ok";
+    private static final long SESSION_RECREATE_THRESHOLD_MS = 3000;
 
     private final WebClient webClient;
     private final String endpoint;
@@ -34,6 +35,7 @@ public class FlareSolverrClient {
     private final Object sessionLock = new Object();
 
     private String htmlSessionId;
+    private int sessionRequestCount;
 
     public FlareSolverrClient(
             @Value("${scraper.flaresolverr.url:http://localhost:8191/v1}") String endpoint,
@@ -80,12 +82,17 @@ public class FlareSolverrClient {
 
         requireOk(response);
         htmlSessionId = response.getSession() != null ? response.getSession() : requestedName;
+        sessionRequestCount = 0;
         log.info("Created FlareSolverr session {}", htmlSessionId);
         return htmlSessionId;
     }
 
     @PreDestroy
     public void destroySession() {
+        destroyCurrentSession();
+    }
+
+    private void destroyCurrentSession() {
         if (htmlSessionId == null) return;
         try {
             FlareSolverrRequestDto destroySessionRequest = FlareSolverrRequestDto.builder()
@@ -114,6 +121,15 @@ public class FlareSolverrClient {
                 .build();
 
         FlareSolverrResponseDto response = execute(request);
+        sessionRequestCount++;
+
+        Long durationMs = responseDurationMs(response);
+        if (durationMs != null && durationMs > SESSION_RECREATE_THRESHOLD_MS && sessionRequestCount > 1) {
+            log.info("FlareSolverr request took {}ms (> {}ms), recreating session {}",
+                    durationMs, SESSION_RECREATE_THRESHOLD_MS, sessionId);
+            destroyCurrentSession();
+            ensureSession();
+        }
 
         if (response == null || !STATUS_OK.equals(response.getStatus())) {
             String msg = statusMessage(response);
@@ -153,6 +169,13 @@ public class FlareSolverrClient {
     }
 
     // ---------- helpers ----------
+
+    private static Long responseDurationMs(FlareSolverrResponseDto response) {
+        if (response == null || response.getStartTimestamp() == null || response.getEndTimestamp() == null) {
+            return null;
+        }
+        return response.getEndTimestamp().getTime() - response.getStartTimestamp().getTime();
+    }
 
     private static void requireOk(FlareSolverrResponseDto response) {
         if (response == null || !STATUS_OK.equals(response.getStatus())) {

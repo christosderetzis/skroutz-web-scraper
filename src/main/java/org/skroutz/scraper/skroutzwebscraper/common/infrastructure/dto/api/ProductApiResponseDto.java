@@ -31,6 +31,9 @@ public class ProductApiResponseDto {
         @JsonProperty("sku_url")
         private String url;
 
+        @JsonProperty("sponsored_product_id")
+        private String sponsoredProductId;
+
         @JsonProperty("name")
         private String title;
 

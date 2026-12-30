@@ -292,6 +292,14 @@
         imageUrl: "https://a.scdn.gr/images/sku_main_images/045289/45289005/large_20230711150019_nothing_phone_2_5g_12gb_256gb.jpeg",
         description: "Unique design.",
         rating: "4.5"
+    },
+    { // 16. Featured placement - product_url carries from=featured, must be excluded from scraping
+        name: "Samsung Galaxy S23 FE",
+        price: "599€",
+        imageUrl: "https://a.scdn.gr/images/sku_main_images/046012/46012345/large_20231015120000_samsung_galaxy_s23_fe_8gb_256gb.jpeg",
+        description: "Featured placement.",
+        rating: "4.4",
+        featured: true
     }
   ];
 
@@ -316,7 +324,10 @@
 
     products.forEach((product, i) => {
       const skuid = 60656110 + start + i;
-      const productUrl = `/s/${skuid}/${product.name.toLowerCase().replace(/\s+/g, '-')}.html`;
+      let productUrl = `/s/${skuid}/${product.name.toLowerCase().replace(/\s+/g, '-')}.html`;
+      if (product.featured) {
+        productUrl += '?from=featured';
+      }
 
       const priceHtml = product.price ? `
         <div class="price react-component reviewable">
