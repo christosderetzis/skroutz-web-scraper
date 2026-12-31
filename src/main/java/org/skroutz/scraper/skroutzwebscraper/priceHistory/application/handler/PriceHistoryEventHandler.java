@@ -11,6 +11,7 @@ import org.skroutz.scraper.skroutzwebscraper.product.ProductFacade;
 import org.skroutz.scraper.skroutzwebscraper.common.infrastructure.dto.events.PriceHistoryScrapeResult;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 import java.sql.Timestamp;
@@ -27,6 +28,7 @@ public class PriceHistoryEventHandler {
     private final ApplicationEventPublisher eventPublisher;
 
     @ApplicationModuleListener
+    @Async("eventTaskExecutor")
     public void saveHistoryResult(PriceHistoryScrapeResult result) {
         ProductDto product = productFacade.getProductById(result.productId());
 

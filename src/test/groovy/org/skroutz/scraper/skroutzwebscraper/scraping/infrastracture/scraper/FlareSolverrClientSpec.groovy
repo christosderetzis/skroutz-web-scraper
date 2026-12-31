@@ -136,6 +136,52 @@ class FlareSolverrClientSpec extends Specification {
             server.takeRequest().body.readUtf8().contains('"skroutz-html-second"')
     }
 
+    def "fetch recreates the session only when a request after the first one takes more than 3 seconds"() {
+        given: "every request.get takes 4 seconds (1000ms -> 5000ms)"
+            server.enqueue(sessionResponse("skroutz-html-recreated")) // sessions.create
+            server.enqueue(solutionResponse(200, "<html><body>slow</body></html>", 1000L, 5000L)) // 1st request.get
+            server.enqueue(solutionResponse(200, "<html><body>slow</body></html>", 1000L, 5000L)) // 2nd request.get
+            server.enqueue(new MockResponse() // sessions.destroy
+                    .setResponseCode(200)
+                    .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                    .setBody('{"status":"ok"}'))
+            server.enqueue(sessionResponse("skroutz-html-recreated")) // sessions.create (recreated)
+
+        when: "the first request in the session is slow"
+            String first = client.fetchHtml("https://www.skroutz.gr/s/1/product.html")
+
+        then: "the session is kept despite the slow response"
+            first.contains("slow")
+            server.requestCount == 2
+
+        when: "the next request in the same session is also slow"
+            String second = client.fetchHtml("https://www.skroutz.gr/s/2/product.html")
+
+        then: "the session is destroyed and a new one is created"
+            second.contains("slow")
+            server.requestCount == 5
+            server.takeRequest().body.readUtf8().contains('"sessions.create"')
+            server.takeRequest().body.readUtf8().contains('"request.get"')
+            server.takeRequest().body.readUtf8().contains('"request.get"')
+            server.takeRequest().body.readUtf8().contains('"sessions.destroy"')
+            server.takeRequest().body.readUtf8().contains('"sessions.create"')
+    }
+
+    def "fetch keeps the session when a request is fast"() {
+        given:
+            server.enqueue(sessionResponse("skroutz-html-test"))
+            server.enqueue(solutionResponse(200, "<html><body>fast</body></html>", 1000L, 2000L))
+
+        when:
+            String result = client.fetchHtml("https://www.skroutz.gr/s/1/product.html")
+
+        then:
+            result.contains("fast")
+
+        and: "no session was destroyed or recreated"
+            server.requestCount == 2
+    }
+
     def "fetch does not retry when the error is unrelated to the session"() {
         given:
             server.enqueue(sessionResponse("skroutz-html-test"))
@@ -261,11 +307,18 @@ class FlareSolverrClientSpec extends Specification {
     }
 
     private static MockResponse solutionResponse(int status, String body) {
+        return solutionResponse(status, body, null, null)
+    }
+
+    private static MockResponse solutionResponse(int status, String body, Long startTimestamp, Long endTimestamp) {
         String escaped = new ObjectMapper().writeValueAsString(body)
+        String timestamps = startTimestamp != null && endTimestamp != null
+                ? ",\"startTimestamp\":${startTimestamp},\"endTimestamp\":${endTimestamp}"
+                : ""
         return new MockResponse()
                 .setResponseCode(200)
                 .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-                .setBody("{\"status\":\"ok\",\"solution\":{\"status\":${status},\"response\":${escaped}}}")
+                .setBody("{\"status\":\"ok\"${timestamps},\"solution\":{\"status\":${status},\"response\":${escaped}}}")
     }
 
     private static MockResponse sessionResponse(String session) {

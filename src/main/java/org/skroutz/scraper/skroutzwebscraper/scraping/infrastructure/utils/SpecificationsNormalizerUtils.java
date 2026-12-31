@@ -50,14 +50,18 @@ public class SpecificationsNormalizerUtils {
     private void processDirectField(ObjectNode result, DirectFieldMapping mapping, JsonNode value) {
         FieldType type = mapping.getType() == null ? FieldType.STRING : mapping.getType();
         String target = mapping.getTarget();
+        String text = value.asText();
 
         switch (type) {
-            case INTEGER -> result.put(target, value.asInt());
-            case NUMERIC -> {
-                String text = value.asText();
-                parseAndPutNumeric(result, target, text);
+            case INTEGER -> {
+                if (isPlaceholder(text)) return;
+                result.put(target, value.asInt());
             }
-            default -> result.put(target, value.asText());
+            case NUMERIC -> parseAndPutNumeric(result, target, text);
+            default -> {
+                if (isPlaceholder(text)) return;
+                result.put(target, text);
+            }
         }
     }
 
@@ -84,12 +88,13 @@ public class SpecificationsNormalizerUtils {
             case COMMA_SPLIT -> {
                 for (String s : sourceNode.asText().split(",")) {
                     String val = s.trim();
-                    if (!val.isEmpty()) targetArray.add(val);
+                    if (!isPlaceholder(val)) targetArray.add(val);
                 }
             }
             default -> { // VALUE case
-                if (!sourceNode.asText().isBlank()) {
-                    targetArray.add(sourceNode.asText());
+                String text = sourceNode.asText();
+                if (!isPlaceholder(text)) {
+                    targetArray.add(text);
                 }
             }
         }
@@ -105,13 +110,18 @@ public class SpecificationsNormalizerUtils {
         return "Yes".equalsIgnoreCase(node.asText());
     }
 
-    private void parseAndPutNumeric(ObjectNode result, String target, String raw) {
-        Matcher matcher = NUMBER_PATTERN.matcher(raw.trim());
+    private boolean isPlaceholder(String raw) {
+        if (raw == null) return true;
+        String trimmed = raw.trim();
+        return trimmed.isEmpty() || "-".equals(trimmed) || "N/A".equalsIgnoreCase(trimmed);
+    }
 
+    private void parseAndPutNumeric(ObjectNode result, String target, String raw) {
         String cleanRaw = raw.trim();
-        if (cleanRaw.isEmpty() || "-".equals(cleanRaw) || "N/A".equalsIgnoreCase(cleanRaw)) {
+        if (isPlaceholder(cleanRaw)) {
             return;
         }
+        Matcher matcher = NUMBER_PATTERN.matcher(cleanRaw);
         if (matcher.find()) {
             try {
                 String val = matcher.group(1).replace(",", ".");

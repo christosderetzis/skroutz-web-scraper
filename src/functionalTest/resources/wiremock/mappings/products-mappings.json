@@ -16,6 +16,19 @@
     {
       "request": {
         "method": "GET",
+        "urlPathPattern": ".*/products-page-sponsored\\.json"
+      },
+      "response": {
+        "status": 200,
+        "bodyFileName": "products-page-sponsored.json",
+        "headers": {
+          "Content-Type": "application/json"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
         "urlPathPattern": ".*/products-page\\.json",
         "queryParameters": {
           "page": {

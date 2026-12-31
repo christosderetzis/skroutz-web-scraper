@@ -11,6 +11,7 @@ import org.skroutz.scraper.skroutzwebscraper.review.infrastructure.mapper.Review
 import org.skroutz.scraper.skroutzwebscraper.common.infrastructure.dto.events.ReviewsScrapeResult;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -26,6 +27,7 @@ public class ReviewsEventHandler {
     private final ApplicationEventPublisher eventPublisher;
 
     @ApplicationModuleListener
+    @Async("eventTaskExecutor")
     public void saveReviewsResult(ReviewsScrapeResult result) {
         ProductDto product = productFacade.getProductById(result.productId());
 

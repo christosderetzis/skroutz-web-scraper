@@ -126,7 +126,7 @@ src/main/java/org/skroutz/scraper/skroutzwebscraper/
 └── search/        # Search module (Elasticsearch indexing, query, autocomplete)
 ```
 
-Each module follows hexagonal architecture (application → domain → infrastructure layers) and is registered as a Spring Modulith module. Modules communicate through persisted domain events (`@ApplicationModuleListener` handlers over the `event_publication` outbox) rather than direct cross-module calls. See [docs/modulith-event-communication.md](docs/modulith-event-communication.md) for the event flows and diagrams.
+Each module follows hexagonal architecture (application → domain → infrastructure layers) and is registered as a Spring Modulith module. Modules communicate through persisted domain events (`@ApplicationModuleListener` handlers over the `event_publication` outbox) rather than direct cross-module calls.
 
 ## Development
 

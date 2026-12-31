@@ -12,6 +12,7 @@ import org.skroutz.scraper.skroutzwebscraper.common.infrastructure.dto.events.Pr
 import org.skroutz.scraper.skroutzwebscraper.common.infrastructure.dto.events.SpecificationsScrapeResult;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 @Slf4j
@@ -24,6 +25,7 @@ public class ProductsEventHandler {
     private final ApplicationEventPublisher eventPublisher;
 
     @ApplicationModuleListener
+    @Async("eventTaskExecutor")
     public void markReviewsProductAsScraped(ReviewsSavedEvent event) {
         Product product = productRepository.findById(event.productId())
                 .orElseThrow(() -> new IllegalArgumentException("Product target entity missing ID: " + event.productId()));
@@ -34,6 +36,7 @@ public class ProductsEventHandler {
     }
 
     @ApplicationModuleListener
+    @Async("eventTaskExecutor")
     public void markPriceHistoryProductAsScraped(PriceHistorySavedEvent event) {
         Product product = productRepository.findById(event.productId())
                 .orElseThrow(() -> new IllegalArgumentException("Product target entity missing ID: " + event.productId()));
@@ -44,6 +47,7 @@ public class ProductsEventHandler {
     }
 
     @ApplicationModuleListener
+    @Async("eventTaskExecutor")
     public void parseSpecificationsEvent(SpecificationsScrapeResult results) {
         // Step 2: Persist Results (Database Operations)
         ProductSearchEvent productSearchEvent = persistenceService.saveSpecificationsResults(results);
@@ -54,6 +58,7 @@ public class ProductsEventHandler {
     }
 
     @ApplicationModuleListener
+    @Async("eventTaskExecutor")
     public void handleProductsScrapeResultEvent(ProductsScrapeResult event) {
         persistenceService.saveOrUpdateProducts(event.productApiResponseDto(), event.category());
         log.info("Processed products scrape results for category: {}", event.category());

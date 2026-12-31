@@ -7,6 +7,7 @@ import org.skroutz.scraper.skroutzwebscraper.search.domain.entity.ProductDocumen
 import org.skroutz.scraper.skroutzwebscraper.search.domain.repository.ProductElasticsearchRepository;
 import org.skroutz.scraper.skroutzwebscraper.search.infrastructure.mapper.ProductDocumentMapper;
 import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -20,6 +21,7 @@ public class ProductSearchHandler {
     private final ProductDocumentMapper productDocumentMapper;
 
     @ApplicationModuleListener
+    @Async("eventTaskExecutor")
     public void handleProductSearchEvent(ProductSearchEvent event) {
         List<ProductSearchEvent.ProductSearchEventItem> eventItems = event.items();
         try {
